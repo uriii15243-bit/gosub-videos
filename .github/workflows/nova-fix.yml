@@ -1,4 +1,4 @@
-# nova-fix v5 – created by Nova Studio. Repairs videos so they play everywhere and start instantly.
+# nova-fix v6 – created by Nova Studio. Repairs videos so they play everywhere and start instantly.
 name: nova-fix
 run-name: nova-fix ${{ inputs.video_id }}
 on:
@@ -20,7 +20,6 @@ jobs:
       TAG: ${{ inputs.tag }}
       SOURCES: ${{ inputs.sources }}
       OUT: ${{ inputs.out }}
-      CALLBACK: ${{ inputs.callback }}
     steps:
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
@@ -57,8 +56,10 @@ jobs:
           mkdir -p final && mv out.mp4 "final/$OUT"
           gh release upload "$TAG" "final/$OUT" --clobber -R "$GITHUB_REPOSITORY"
           gh release delete-asset "$TAG" out.mp4 -y -R "$GITHUB_REPOSITORY" 2>/dev/null || true
-          curl -fsS -X POST "$CALLBACK" -H 'Content-Type: application/json' -d "{\"out\":\"$OUT\"}"
+          CALLBACK=$(jq -r .inputs.callback "$GITHUB_EVENT_PATH"); echo "::add-mask::$CALLBACK"
+          curl -fsS -X POST "$CALLBACK" -H 'Content-Type: application/json' -d '{"ok":true}'
       - name: Report failure
         if: failure()
         run: |
+          CALLBACK=$(jq -r .inputs.callback "$GITHUB_EVENT_PATH"); echo "::add-mask::$CALLBACK"
           curl -fsS -X POST "$CALLBACK" -H 'Content-Type: application/json' -d '{"error":"failed"}' || true
